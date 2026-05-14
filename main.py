@@ -35,14 +35,13 @@ if not os.path.exists("intruder_snapshots"):
 running = False
 intruder_count = 0
 snapshot_count = 0
-last_save_time = 0
 current_frame = None
 video_source = 0
 
-# Tracks already-counted people
+# Tracks counted intruders
 tracked_ids = set()
 
-# Restricted zone
+# Restricted zone coordinates
 zone_x1 = 180
 zone_y1 = 100
 zone_x2 = 500
@@ -57,7 +56,6 @@ def detect_intruder():
     global running
     global intruder_count
     global snapshot_count
-    global last_save_time
     global current_frame
 
     cap = cv2.VideoCapture(video_source)
@@ -77,23 +75,30 @@ def detect_intruder():
 
         results = model.track(frame, persist=True)
 
-        # Draw restricted zone
-        cv2.rectangle(frame,
-                      (zone_x1, zone_y1),
-                      (zone_x2, zone_y2),
-                      (255, 105, 180),
-                      3)
+        # =========================
+        # DRAW RESTRICTED ZONE
+        # =========================
 
-        cv2.putText(frame,
-                    "RESTRICTED ZONE",
-                    (zone_x1, zone_y1 - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
-                    (255, 105, 180),
-                    2)
+        cv2.rectangle(
+            frame,
+            (zone_x1, zone_y1),
+            (zone_x2, zone_y2),
+            (255, 105, 180),
+            3
+        )
+
+        cv2.putText(
+            frame,
+            "RESTRICTED ZONE",
+            (zone_x1, zone_y1 - 10),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 105, 180),
+            2
+        )
 
         # =========================
-        # PERSON DETECTION
+        # DETECTIONS
         # =========================
 
         for result in results:
@@ -114,41 +119,56 @@ def detect_intruder():
                         cx = (x1 + x2) / 2
                         cy = (y1 + y2) / 2
 
-                        # Person box
-                        cv2.rectangle(frame,
-                                      (int(x1), int(y1)),
-                                      (int(x2), int(y2)),
-                                      (255, 182, 193),
-                                      2)
-
-                        cv2.putText(frame,
-                                    f"ID {int(obj_id)}",
-                                    (int(x1), int(y1) - 10),
-                                    cv2.FONT_HERSHEY_SIMPLEX,
-                                    0.6,
-                                    (255, 182, 193),
-                                    2)
-
                         # =========================
-                        # INTRUDER CHECK
+                        # CHECK INSIDE ZONE
                         # =========================
 
-                        if zone_x1 < cx < zone_x2 and zone_y1 < cy < zone_y2:
+                        inside_zone = (
+                            zone_x1 < cx < zone_x2 and
+                            zone_y1 < cy < zone_y2
+                        )
 
-                            cv2.putText(frame,
-                                        "INTRUDER DETECTED",
-                                        (40, 60),
-                                        cv2.FONT_HERSHEY_SIMPLEX,
-                                        1,
-                                        (0, 0, 255),
-                                        3)
+                        # =========================
+                        # ONLY SHOW INTRUDERS
+                        # =========================
+
+                        if inside_zone:
+
+                            # Red intruder box
+                            cv2.rectangle(
+                                frame,
+                                (int(x1), int(y1)),
+                                (int(x2), int(y2)),
+                                (0, 0, 255),
+                                3
+                            )
+
+                            cv2.putText(
+                                frame,
+                                f"INTRUDER ID {int(obj_id)}",
+                                (int(x1), int(y1) - 10),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.7,
+                                (0, 0, 255),
+                                2
+                            )
+
+                            cv2.putText(
+                                frame,
+                                "INTRUDER DETECTED",
+                                (40, 60),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                1,
+                                (0, 0, 255),
+                                3
+                            )
 
                             status_label.configure(
                                 text="ALERT ACTIVE",
                                 text_color="#ff4d6d"
                             )
 
-                            # Count ONLY ONCE
+                            # Count once only
                             if obj_id not in tracked_ids:
 
                                 tracked_ids.add(obj_id)
@@ -163,10 +183,11 @@ def detect_intruder():
                                     text=f"⚠ Intruder ID {int(obj_id)} detected"
                                 )
 
-                                current_time = time.time()
-
-                                # Save image
-                                filename = f"intruder_snapshots/intruder_{int(current_time)}.jpg"
+                                # Save snapshot
+                                filename = (
+                                    f"intruder_snapshots/"
+                                    f"intruder_{int(time.time())}.jpg"
+                                )
 
                                 cv2.imwrite(filename, frame)
 
@@ -224,7 +245,10 @@ def start_detection():
             text_color="#4ade80"
         )
 
-        thread = threading.Thread(target=detect_intruder)
+        thread = threading.Thread(
+            target=detect_intruder
+        )
+
         thread.start()
 
 # =========================
@@ -237,7 +261,9 @@ def upload_video():
     global video_source
 
     filepath = filedialog.askopenfilename(
-        filetypes=[("Video Files", "*.mp4 *.avi *.mov")]
+        filetypes=[
+            ("Video Files", "*.mp4 *.avi *.mov")
+        ]
     )
 
     if filepath:
@@ -251,7 +277,10 @@ def upload_video():
             text_color="#60a5fa"
         )
 
-        thread = threading.Thread(target=detect_intruder)
+        thread = threading.Thread(
+            target=detect_intruder
+        )
+
         thread.start()
 
 # =========================
@@ -280,13 +309,18 @@ def take_snapshot():
 
     if current_frame is not None:
 
-        filename = f"intruder_snapshots/manual_{int(time.time())}.jpg"
+        filename = (
+            f"intruder_snapshots/"
+            f"manual_{int(time.time())}.jpg"
+        )
 
         cv2.imwrite(filename, current_frame)
 
         snapshot_count += 1
 
-        snapshot_value.configure(text=str(snapshot_count))
+        snapshot_value.configure(
+            text=str(snapshot_count)
+        )
 
         alert_box.configure(
             text="📸 Snapshot captured successfully"
@@ -307,10 +341,18 @@ def reset_stats():
 
     tracked_ids.clear()
 
+    # Reset tracker IDs
+    try:
+        model.predictor.trackers[0].reset()
+    except:
+        pass
+
     intruder_value.configure(text="0")
     snapshot_value.configure(text="0")
 
-    alert_box.configure(text="System reset completed")
+    alert_box.configure(
+        text="System reset completed"
+    )
 
 # =========================
 # CLOCK
@@ -332,27 +374,38 @@ app = ctk.CTk()
 
 app.geometry("1450x860")
 app.title("AI Intruder Detection System")
-app.configure(fg_color="#f4d6dc")
+
+app.configure(
+    fg_color="#f4d6dc"
+)
 
 # =========================
 # SIDEBAR
 # =========================
 
-sidebar = ctk.CTkFrame(app,
-                       width=90,
-                       corner_radius=30,
-                       fg_color="#5b1125")
+sidebar = ctk.CTkFrame(
+    app,
+    width=90,
+    corner_radius=30,
+    fg_color="#5b1125"
+)
 
-sidebar.pack(side="left",
-             fill="y",
-             padx=15,
-             pady=15)
+sidebar.pack(
+    side="left",
+    fill="y",
+    padx=15,
+    pady=15
+)
 
-logo = ctk.CTkLabel(sidebar,
-                    text="🛡",
-                    font=("Arial", 34))
+logo = ctk.CTkLabel(
+    sidebar,
+    text="🛡",
+    font=("Arial", 34)
+)
 
-logo.pack(pady=(30, 40))
+logo.pack(
+    pady=(30, 40)
+)
 
 sidebar_buttons = [
     ("📹", start_detection),
@@ -364,15 +417,17 @@ sidebar_buttons = [
 
 for icon, cmd in sidebar_buttons:
 
-    btn = ctk.CTkButton(sidebar,
-                        text=icon,
-                        command=cmd,
-                        width=55,
-                        height=55,
-                        corner_radius=18,
-                        fg_color="#7a1631",
-                        hover_color="#a11d45",
-                        font=("Arial", 24))
+    btn = ctk.CTkButton(
+        sidebar,
+        text=icon,
+        command=cmd,
+        width=55,
+        height=55,
+        corner_radius=18,
+        fg_color="#7a1631",
+        hover_color="#a11d45",
+        font=("Arial", 24)
+    )
 
     btn.pack(pady=12)
 
@@ -380,38 +435,50 @@ for icon, cmd in sidebar_buttons:
 # MAIN FRAME
 # =========================
 
-main_frame = ctk.CTkFrame(app,
-                          fg_color="#6e1f35",
-                          corner_radius=35)
+main_frame = ctk.CTkFrame(
+    app,
+    fg_color="#6e1f35",
+    corner_radius=35
+)
 
-main_frame.pack(side="left",
-                fill="both",
-                expand=True,
-                padx=(0, 15),
-                pady=15)
+main_frame.pack(
+    side="left",
+    fill="both",
+    expand=True,
+    padx=(0, 15),
+    pady=15
+)
 
 # =========================
 # HEADER
 # =========================
 
-header = ctk.CTkFrame(main_frame,
-                      fg_color="transparent")
+header = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
 
-header.pack(fill="x",
-            padx=30,
-            pady=25)
+header.pack(
+    fill="x",
+    padx=30,
+    pady=25
+)
 
-heading = ctk.CTkLabel(header,
-                       text="AI Intruder Detection",
-                       font=("Poppins", 32, "bold"),
-                       text_color="#fff1f2")
+heading = ctk.CTkLabel(
+    header,
+    text="AI Intruder Detection",
+    font=("Poppins", 32, "bold"),
+    text_color="#fff1f2"
+)
 
 heading.pack(side="left")
 
-time_label = ctk.CTkLabel(header,
-                          text="",
-                          font=("Poppins", 18),
-                          text_color="#ffd6e0")
+time_label = ctk.CTkLabel(
+    header,
+    text="",
+    font=("Poppins", 18),
+    text_color="#ffd6e0"
+)
 
 time_label.pack(side="right")
 
@@ -421,65 +488,91 @@ update_clock()
 # CAMERA SECTION
 # =========================
 
-camera_frame = ctk.CTkFrame(main_frame,
-                            fg_color="#4a1021",
-                            corner_radius=30)
+camera_frame = ctk.CTkFrame(
+    main_frame,
+    fg_color="#4a1021",
+    corner_radius=30
+)
 
-camera_frame.pack(fill="x",
-                  padx=30,
-                  pady=10)
+camera_frame.pack(
+    fill="x",
+    padx=30,
+    pady=10
+)
 
-camera_title = ctk.CTkLabel(camera_frame,
-                            text="🔴 LIVE SURVEILLANCE FEED",
-                            font=("Poppins", 20, "bold"),
-                            text_color="#ffe4ec")
+camera_title = ctk.CTkLabel(
+    camera_frame,
+    text="🔴 LIVE SURVEILLANCE FEED",
+    font=("Poppins", 20, "bold"),
+    text_color="#ffe4ec"
+)
 
-camera_title.pack(anchor="w",
-                  padx=25,
-                  pady=20)
+camera_title.pack(
+    anchor="w",
+    padx=25,
+    pady=20
+)
 
-fake_feed = ctk.CTkFrame(camera_frame,
-                         fg_color="#2b0a13",
-                         corner_radius=25,
-                         height=500)
+feed_frame = ctk.CTkFrame(
+    camera_frame,
+    fg_color="#2b0a13",
+    corner_radius=25,
+    height=500
+)
 
-fake_feed.pack(fill="both",
-               padx=25,
-               pady=(0, 20),
-               expand=True)
+feed_frame.pack(
+    fill="both",
+    padx=25,
+    pady=(0, 20),
+    expand=True
+)
 
-video_label = ctk.CTkLabel(fake_feed, text="")
-video_label.pack(expand=True,
-                 fill="both",
-                 padx=15,
-                 pady=15)
+video_label = ctk.CTkLabel(
+    feed_frame,
+    text=""
+)
+
+video_label.pack(
+    expand=True,
+    fill="both",
+    padx=15,
+    pady=15
+)
 
 # =========================
 # ALERT BOX
 # =========================
 
-alert_box = ctk.CTkLabel(main_frame,
-                         text="System ready for monitoring",
-                         font=("Poppins", 16),
-                         fg_color="#4a1021",
-                         corner_radius=15,
-                         height=50,
-                         text_color="#ffe4ec")
+alert_box = ctk.CTkLabel(
+    main_frame,
+    text="System ready for monitoring",
+    font=("Poppins", 16),
+    fg_color="#4a1021",
+    corner_radius=15,
+    height=50,
+    text_color="#ffe4ec"
+)
 
-alert_box.pack(fill="x",
-               padx=30,
-               pady=10)
+alert_box.pack(
+    fill="x",
+    padx=30,
+    pady=10
+)
 
 # =========================
 # CONTROL BUTTONS
 # =========================
 
-controls = ctk.CTkFrame(main_frame,
-                        fg_color="transparent")
+controls = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
 
-controls.pack(fill="x",
-              padx=30,
-              pady=10)
+controls.pack(
+    fill="x",
+    padx=30,
+    pady=10
+)
 
 buttons = [
     ("▶ Start Camera", start_detection, "#ff4d8d"),
@@ -490,124 +583,179 @@ buttons = [
 
 for text, cmd, color in buttons:
 
-    text_color = "#5b1125" if color == "#ffe4ec" else "white"
+    text_color = (
+        "#5b1125"
+        if color == "#ffe4ec"
+        else "white"
+    )
 
-    btn = ctk.CTkButton(controls,
-                        text=text,
-                        command=cmd,
-                        width=200,
-                        height=60,
-                        corner_radius=20,
-                        fg_color=color,
-                        hover_color="#a11d45",
-                        text_color=text_color,
-                        font=("Poppins", 16, "bold"))
+    btn = ctk.CTkButton(
+        controls,
+        text=text,
+        command=cmd,
+        width=200,
+        height=60,
+        corner_radius=20,
+        fg_color=color,
+        hover_color="#a11d45",
+        text_color=text_color,
+        font=("Poppins", 16, "bold")
+    )
 
-    btn.pack(side="left", padx=10)
+    btn.pack(
+        side="left",
+        padx=10
+    )
 
 # =========================
 # BOTTOM SECTION
 # =========================
 
-bottom = ctk.CTkFrame(main_frame,
-                      fg_color="transparent")
+bottom = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
 
-bottom.pack(fill="both",
-            expand=True,
-            padx=30,
-            pady=15)
+bottom.pack(
+    fill="both",
+    expand=True,
+    padx=30,
+    pady=15
+)
 
 # LEFT PANEL
 
-left_panel = ctk.CTkFrame(bottom,
-                          fg_color="#4a1021",
-                          corner_radius=30)
+left_panel = ctk.CTkFrame(
+    bottom,
+    fg_color="#4a1021",
+    corner_radius=30
+)
 
-left_panel.pack(side="left",
-                fill="both",
-                expand=True,
-                padx=(0, 15))
+left_panel.pack(
+    side="left",
+    fill="both",
+    expand=True,
+    padx=(0, 15)
+)
 
-status_title = ctk.CTkLabel(left_panel,
-                            text="SYSTEM STATUS",
-                            font=("Poppins", 18, "bold"),
-                            text_color="#ffd6e0")
+status_title = ctk.CTkLabel(
+    left_panel,
+    text="SYSTEM STATUS",
+    font=("Poppins", 18, "bold"),
+    text_color="#ffd6e0"
+)
 
-status_title.pack(anchor="w",
-                  padx=25,
-                  pady=(25, 10))
+status_title.pack(
+    anchor="w",
+    padx=25,
+    pady=(25, 10)
+)
 
-status_label = ctk.CTkLabel(left_panel,
-                            text="SYSTEM IDLE",
-                            font=("Poppins", 28, "bold"),
-                            text_color="#d8b4fe")
+status_label = ctk.CTkLabel(
+    left_panel,
+    text="SYSTEM IDLE",
+    font=("Poppins", 28, "bold"),
+    text_color="#d8b4fe"
+)
 
-status_label.pack(anchor="w",
-                  padx=25)
+status_label.pack(
+    anchor="w",
+    padx=25
+)
 
 # RIGHT PANEL
 
-right_panel = ctk.CTkFrame(bottom,
-                           width=320,
-                           fg_color="#4a1021",
-                           corner_radius=30)
+right_panel = ctk.CTkFrame(
+    bottom,
+    width=320,
+    fg_color="#4a1021",
+    corner_radius=30
+)
 
-right_panel.pack(side="right",
-                 fill="y")
+right_panel.pack(
+    side="right",
+    fill="y"
+)
 
-stats_title = ctk.CTkLabel(right_panel,
-                           text="SYSTEM STATS",
-                           font=("Poppins", 20, "bold"),
-                           text_color="#ffe4ec")
+stats_title = ctk.CTkLabel(
+    right_panel,
+    text="SYSTEM STATS",
+    font=("Poppins", 20, "bold"),
+    text_color="#ffe4ec"
+)
 
 stats_title.pack(pady=25)
 
 # Intruder Card
 
-intruder_card = ctk.CTkFrame(right_panel,
-                             fg_color="#6e1f35",
-                             corner_radius=20)
+intruder_card = ctk.CTkFrame(
+    right_panel,
+    fg_color="#6e1f35",
+    corner_radius=20
+)
 
-intruder_card.pack(fill="x",
-                   padx=20,
-                   pady=10)
+intruder_card.pack(
+    fill="x",
+    padx=20,
+    pady=10
+)
 
-intruder_text = ctk.CTkLabel(intruder_card,
-                             text="INTRUDERS",
-                             font=("Poppins", 16),
-                             text_color="#ffd6e0")
+intruder_text = ctk.CTkLabel(
+    intruder_card,
+    text="INTRUDERS",
+    font=("Poppins", 16),
+    text_color="#ffd6e0"
+)
 
-intruder_text.pack(pady=(15, 5))
+intruder_text.pack(
+    pady=(15, 5)
+)
 
-intruder_value = ctk.CTkLabel(intruder_card,
-                              text="0",
-                              font=("Poppins", 40, "bold"),
-                              text_color="#ffffff")
+intruder_value = ctk.CTkLabel(
+    intruder_card,
+    text="0",
+    font=("Poppins", 40, "bold"),
+    text_color="#ffffff"
+)
 
-intruder_value.pack(pady=(0, 15))
+intruder_value.pack(
+    pady=(0, 15)
+)
 
 # Snapshot Card
 
-snapshot_card = ctk.CTkFrame(right_panel,
-                             fg_color="#6e1f35",
-                             corner_radius=20)
+snapshot_card = ctk.CTkFrame(
+    right_panel,
+    fg_color="#6e1f35",
+    corner_radius=20
+)
 
-snapshot_card.pack(fill="x",
-                   padx=20,
-                   pady=10)
+snapshot_card.pack(
+    fill="x",
+    padx=20,
+    pady=10
+)
 
-snapshot_text = ctk.CTkLabel(snapshot_card,
-                             text="SNAPSHOTS",
-                             font=("Poppins", 16),
-                             text_color="#ffd6e0")
+snapshot_text = ctk.CTkLabel(
+    snapshot_card,
+    text="SNAPSHOTS",
+    font=("Poppins", 16),
+    text_color="#ffd6e0"
+)
 
-snapshot_text.pack(pady=(15, 5))
+snapshot_text.pack(
+    pady=(15, 5)
+)
 
-snapshot_value = ctk.CTkLabel(snapshot_card,
-                              text="0",
-                              font=("Poppins", 40, "bold"),
-                              text_color="#ffffff")
+snapshot_value = ctk.CTkLabel(
+    snapshot_card,
+    text="0",
+    font=("Poppins", 40, "bold"),
+    text_color="#ffffff"
+)
 
-snapshot_value.pack(pady=(0, 15))
+snapshot_value.pack(
+    pady=(0, 15)
+)
 
 app.mainloop()
